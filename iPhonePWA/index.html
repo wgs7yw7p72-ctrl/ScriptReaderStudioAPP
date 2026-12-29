@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Script Reader" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <title>Script Reader Studio — Local Companion</title>
+  <style>
+    :root {
+      --bg: #090d14;
+      --surface: #121926;
+      --glass: rgba(18, 25, 38, 0.86);
+      --glass-strong: rgba(28, 39, 58, 0.94);
+      --border: rgba(255, 255, 255, 0.24);
+      --text: #f5f7fb;
+      --muted: #b8c4d9; /* >= 9.4:1 contrast on #121926 */
+      --accent: #3b9eff;
+      --accent-dark: #1d6fd6; /* >= 4.7:1 white text contrast */
+      --accent-text: #8ec8ff; /* >= 10.5:1 on #121926 */
+      --danger: #c9253a; /* >= 5.5:1 white text contrast */
+      --focus: #ffd166;
+      --radius: 20px;
+    }
+    @media (prefers-reduced-transparency: reduce) {
+      :root {
+        --glass: #121926;
+        --glass-strong: #1c273a;
+      }
+    }
+    @media (prefers-contrast: more) {
+      :root {
+        --bg: #000000;
+        --glass: #0c111a;
+        --glass-strong: #141d2b;
+        --border: rgba(255, 255, 255, 0.65);
+        --muted: #dce5f5;
+      }
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100%;
+      background: radial-gradient(120% 80% at 15% 0%, #152542 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", sans-serif;
+    }
+    body {
+      padding: calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 96px);
+      max-width: 760px;
+      margin: 0 auto;
+    }
+    .skip-link {
+      position: absolute; left: -9999px; top: 8px; z-index: 1000;
+      background: var(--focus); color: #000000; font-weight: 700;
+      padding: 10px 14px; border-radius: 10px; text-decoration: none;
+    }
+    .skip-link:focus { left: 16px; }
+    :focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #1d6fd6, #4b56d2);
+      display: grid; place-items: center; font-weight: 700; font-size: 15px;
+      color: #ffffff;
+    }
+    .brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .pill {
+      font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 999px;
+      background: rgba(59, 158, 255, 0.18); color: var(--accent-text);
+      border: 1px solid rgba(142, 200, 255, 0.45);
+    }
+    .notice-banner {
+      font-size: 12.5px; line-height: 1.45; color: var(--muted);
+      background: rgba(255, 209, 102, 0.08);
+      border: 1px solid rgba(255, 209, 102, 0.35);
+      border-radius: 14px; padding: 10px 12px; margin-bottom: 12px;
+    }
+    .notice-banner strong { color: #ffe299; }
+    .card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    label, .field-label {
+      display: block; font-size: 12px; font-weight: 600; letter-spacing: 0.05em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 8px;
+    }
+    textarea, select, input[type="password"] {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.38); color: var(--text);
+      border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px 14px; font-size: 15px; line-height: 1.48; font-family: inherit;
+    }
+    textarea { min-height: 175px; resize: vertical; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .btn {
+      flex: 1; min-height: 44px; border-radius: 14px; padding: 11px 14px;
+      font-size: 15px; font-weight: 600; color: #ffffff;
+      background: var(--glass-strong); border: 1px solid var(--border);
+      cursor: pointer; transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--accent-dark); border: 1px solid #6cb4ff;
+    }
+    .btn-danger {
+      background: var(--danger); border: 1px solid #ff8c9a;
+    }
+    .btn-sm { flex: 0 0 auto; min-height: 40px; padding: 8px 13px; font-size: 13px; border-radius: 12px; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 32px; }
+    .toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; min-height: 44px; }
+    .toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
+    .status {
+      font-size: 13px; color: var(--muted); min-height: 20px; margin-top: 8px;
+      display: flex; justify-content: space-between; gap: 8px;
+    }
+    audio { width: 100%; margin-top: 10px; border-radius: 12px; }
+    .presets-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+    }
+    .preset-chip {
+      min-height: 44px; padding: 11px 12px; border-radius: 14px; text-align: left;
+      background: rgba(255, 255, 255, 0.08); border: 1px solid var(--border);
+      color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .preset-chip[aria-pressed="true"] {
+      background: var(--accent-dark);
+      border-color: #8ec8ff;
+    }
+    footer {
+      margin-top: 16px; text-align: center; font-size: 12.5px; color: var(--muted);
+    }
+    footer button {
+      background: none; border: none; color: var(--accent-text);
+      text-decoration: underline; font-size: 12.5px; cursor: pointer; padding: 8px;
+      min-height: 44px;
+    }
+    .tab-bar {
+      position: fixed; left: 16px; right: 16px; max-width: 728px; margin: 0 auto;
+      bottom: calc(env(safe-area-inset-bottom) + 12px);
+      display: flex; gap: 8px; padding: 6px;
+      background: rgba(14, 20, 31, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      backdrop-filter: blur(26px);
+      -webkit-backdrop-filter: blur(26px);
+    }
+    .tab-btn {
+      flex: 1; min-height: 44px; border: 1px solid transparent; border-radius: 999px; padding: 10px 12px;
+      background: transparent; color: var(--muted);
+      font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--accent-dark); color: #ffffff;
+      border-color: #8ec8ff;
+    }
+    dialog {
+      max-width: 620px; width: calc(100% - 24px); max-height: 82vh;
+      background: #101724; color: var(--text);
+      border: 1px solid var(--border); border-radius: 20px; padding: 18px;
+      overflow-y: auto;
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.72); }
+    dialog h2 { margin-top: 0; font-size: 18px; }
+    dialog h3 { margin: 14px 0 6px; font-size: 14px; color: var(--accent-text); }
+    dialog p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+    .hidden { display: none; }
+    html, body { background: var(--bg); color-scheme: dark; }
+    :root { --radius: 14px; }
+    header, .row-between, .header-actions { flex-wrap: wrap; }
+    .header-actions { flex: 1 1 auto; justify-content: flex-end; }
+    .header-actions .pill { margin-right: auto; }
+    .header-actions select { width: auto; padding: 5px 9px; min-height: 44px; }
+    .brand-icon { background: var(--accent-dark); }
+    .btn-sm { min-height: 44px; }
+    .card, dialog, .tab-bar { background: var(--surface); }
+    .btn:not(.btn-danger,.btn-primary), label.btn { color: var(--text); }
+    textarea, select, input[type=password] { background: var(--bg); font-size: 16px; min-width: 0; }
+    textarea { min-height: clamp(158px, 23vh, 320px); }
+    .card:has(#voiceSelect) { margin-bottom: 0; border-radius: 14px 14px 0 0; border-bottom: none; padding-bottom: 0; }
+    .card:has(#scriptInput) { border-radius: 0 0 14px 14px; border-top: none; }
+    #voiceSelect { text-overflow: ellipsis; }
+    #connect { margin-top: 8px; }
+    .btn:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+    html { scroll-padding-bottom: 110px; }
+    .btn, .tab-btn { scroll-margin-bottom: 10px; }
+    .row > *, .row-between > * { min-width: 0; max-width: 100%; }
+    .tab-btn { padding-inline: 6px; }
+    .preset-chip[aria-pressed=true] { color: white; }
+    label, .field-label { text-transform: none; letter-spacing: normal; font-size: 14px; }
+    .status, .pill { overflow-wrap: anywhere; }
+    :root[data-appearance=light], :root[data-appearance=light] body {
+      color-scheme: light;
+      --bg: #f2f4f7; --surface: white; --text: #191e28; --muted: #434e61;
+      --glass-strong: #edf1f6; --border: #818998; --accent-text: #064d9d;
+      --accent: #1467be; --accent-dark: #135eb9; --focus: #8b4200;
+    }
+    :root[data-appearance=light] .notice-banner strong { color: #754100; }
+    :root[data-appearance=light] .notice-banner { background: #fff8e7; border-color: #ba9130; }
+    :root[data-appearance=light] .skip-link { color: white; }
+    @media (max-width: 440px) {
+      body { padding-inline: 10px; }
+      .header-actions { width: 100%; }
+      .header-actions .btn, .header-actions select { font-size: 14px; padding-inline: 6px; }
+      .card { padding: 12px; }
+      .btn-primary { flex-basis: 100%; }
+      .tab-bar { bottom: calc(env(safe-area-inset-bottom) + 6px); }
+      .tab-bar { left: 10px; right: 10px; }
+      .pill { padding: 5px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <a href="#mainContent" class="skip-link">Skip to main content</a>
+
+  <header>
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">SR</div>
+      <div>
+        <h1>Script Reader Studio</h1>
+        <p>Local Companion · Speech generated on your Mac</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="pill" role="status" id="engineBadge">Connecting…</span>
+      <select id="appearance" aria-label="Appearance"><option value="auto">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+      <button type="button" class="btn btn-sm" id="btnLegal" aria-haspopup="dialog">Privacy &amp; Legal</button>
+    </div>
+  </header>
+
+  <main id="mainContent">
+    <div class="notice-banner" role="note">
+      <strong>Training &amp; Non-PHI Notice:</strong> For general narration and non-PHI training scripts only. Local Wi-Fi HTTP is unencrypted on your LAN — do not enter real patient identifiers or Protected Health Information (PHI).
+    </div>
+
+    <div class="card hidden" id="tokenCard">
+      <label for="pairingTokenInput">Pair with your Mac using the token from the server window</label>
+      <input type="password" id="pairingTokenInput" autocomplete="off" placeholder="Pairing token" />
+      <button type="button" class="btn" id="connect">Connect</button>
+    </div>
+
+    <!-- TAB 1: SCRIPT READER -->
+    <section id="tabReader" role="tabpanel" aria-labelledby="tabBtnReader">
+      <div class="card">
+        <div class="row-between" style="margin-bottom:8px;">
+          <label for="voiceSelect" style="margin:0;">Voice (Kokoro v1.0 Neural)</label>
+          <button type="button" class="btn btn-sm" id="btnTestVoice">Test Voice</button>
+        </div>
+        <select id="voiceSelect" aria-label="Kokoro Neural Voice"></select>
+      </div>
+
+      <div class="card">
+        <label for="scriptInput">Script</label>
+        <textarea id="scriptInput">Welcome to Austin State Hospital myAvatar NX Nursing Training.
+
+In Module 1, you will sign in through IAMOnline and open myDay. Always verify the patient and episode before documenting. [pause 1.0s]
+
+Let's walk through each screen step by step.</textarea>
+        <div class="row-between" style="margin-top:12px;">
+          <label for="speedSlider" style="margin:0;text-transform:none;letter-spacing:0;">
+            Speed: <strong id="speedVal" style="color:var(--text);">0.98x</strong>
+          </label>
+          <label class="toggle" style="margin:0;text-transform:none;letter-spacing:0;color:var(--text);">
+            <input type="checkbox" id="ashRules" checked /> ASH Rules
+          </label>
+        </div>
+        <input type="range" id="speedSlider" min="0.75" max="1.25" step="0.02" value="0.98" aria-valuetext="0.98 times" />
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <button type="button" class="btn btn-primary" id="btnGenerate">Generate &amp; Play</button>
+          <button type="button" class="btn btn-sm" id="btnDownload" disabled>Save WAV</button>
+          <button type="button" class="btn btn-sm" id="btnClearLocal">Clear Audio</button>
+        </div>
+        <div class="status" role="status" aria-live="polite">
+          <span id="readerStatus">Ready · Orus-Style Blend selected</span>
+          <span id="wordCount"></span>
+        </div>
+        <audio id="readerAudio" controls class="hidden" aria-label="Synthesized script audio player"></audio>
+      </div>
+    </section>
+
+    <!-- TAB 2: VOICE CHANGER -->
+    <section id="tabChanger" role="tabpanel" aria-labelledby="tabBtnChanger" class="hidden">
+      <div class="card">
+        <span class="field-label" id="recordLabel">Record or Import Audio</span>
+        <div class="row" aria-labelledby="recordLabel">
+          <button type="button" class="btn btn-primary" id="btnRecord">Record Mic</button>
+          <label class="btn" style="text-align:center;margin:0;text-transform:none;letter-spacing:0;font-size:15px;">
+            Import File
+            <input type="file" id="audioFileInput" accept="audio/*" style="position:absolute;opacity:0;width:1px;height:1px;" />
+          </label>
+        </div>
+        <div class="status" role="status" aria-live="polite">
+          <span id="changerStatus">Record your voice or import a clip</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="field-label" id="presetLabel">Studio DSP Preset (On-Device Web Audio)</span>
+        <div class="presets-grid" id="presetGrid" role="group" aria-labelledby="presetLabel"></div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <button type="button" class="btn btn-primary" id="btnPlayProcessed" disabled>Play Processed</button>
+          <button type="button" class="btn" id="btnPlayOriginal" disabled>Original</button>
+          <button type="button" class="btn" id="clearTake">Clear take</button>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>Policy v1.0.1 · Effective 2026-12-28 · Zero Cookies · Zero Cloud Tracking</span>
+      <div>
+        <button type="button" id="footerLegalBtn">Legal &amp; Privacy Center</button>
+      </div>
+    </footer>
+  </main>
+
+  <nav class="tab-bar" role="tablist" aria-label="Workspace Tabs">
+    <button type="button" class="tab-btn" id="tabBtnReader" role="tab" aria-selected="true" aria-controls="tabReader" data-tab="reader">Script Reader</button>
+    <button type="button" class="tab-btn" id="tabBtnChanger" role="tab" aria-selected="false" aria-controls="tabChanger" data-tab="changer" tabindex="-1">Voice Changer</button>
+  </nav>
+
+  <dialog id="legalDialog" aria-labelledby="legalDialogTitle">
+    <div class="row-between">
+      <h2 id="legalDialogTitle">Legal &amp; Privacy Center</h2>
+      <button type="button" class="btn btn-sm" id="btnCloseLegal">Close</button>
+    </div>
+    <p><strong>Script Reader Studio — Local Companion</strong> · Policy v1.0.1 · Effective 2026-12-28</p>
+
+    <h3>Privacy &amp; Cookie Policy</h3>
+    <p>This companion runs strictly on your local Mac server (bound to 127.0.0.1 by default, or LAN only when explicitly enabled with a pairing token). Zero cookies, zero localStorage, zero sessionStorage, zero external CDNs, and zero analytics or advertising trackers are used. Synthesized audio stays in browser memory until you save or clear it.</p>
+
+    <h3>Terms of Service [Legal Review Required]</h3>
+    <p>For local narration and non-PHI training workflows only. You retain ownership of your scripts and audio. Provided "as is" to the maximum extent permitted by law.</p>
+
+    <h3>Non-Applicable Disclosures</h3>
+    <p>Refund Policy, Email Unsubscribe, Embedded Reviews, and Children's Online Data Collection are not applicable: this tool is free/internal, collects no emails or payment data, displays no reviews, and transmits no personal data over the internet.</p>
+
+    <h3>Accessibility Statement (WCAG 2.2 AA Target)</h3>
+    <p>Supports keyboard navigation (Tab, Arrow keys on tabs, Escape to close dialogs), skip links, visible focus rings, ARIA live regions, prefers-contrast, prefers-reduced-transparency, and prefers-reduced-motion.</p>
+
+    <h3>Business Information &amp; Open-Source Notices</h3>
+    <p>Developer: Alejandro Lopez (Individual Developer) · Location: Austin, Texas, USA · Support &amp; Privacy: alexsmarthelp@gmail.com · Pricing: Free Permanently (Apple App Store &amp; Direct Download) · Governing Law: State of Texas, USA [Legal Review Required].</p>
+    <p>Built with sherpa-onnx v2.0.4 (Apache-2.0; GPL-free, espeak-ng removed), ONNX Runtime v1.28.2 (MIT), Kokoro-82M v1.0 (Apache-2.0; CC BY 3.0/4.0 attribution for Koniwa tnc and ff_siwis voice embeddings), and Python 3 stdlib (PSF-2.0).</p>
+  </dialog>
+
+  <script>
+    const voiceSelect = document.getElementById("voiceSelect");
+    const scriptInput = document.getElementById("scriptInput");
+    const speedSlider = document.getElementById("speedSlider");
+    const speedVal = document.getElementById("speedVal");
+    const ashRules = document.getElementById("ashRules");
+    const btnTestVoice = document.getElementById("btnTestVoice");
+    const btnGenerate = document.getElementById("btnGenerate");
+    const btnDownload = document.getElementById("btnDownload");
+    const btnClearLocal = document.getElementById("btnClearLocal");
+    const readerStatus = document.getElementById("readerStatus");
+    const wordCount = document.getElementById("wordCount");
+    const readerAudio = document.getElementById("readerAudio");
+    const tokenCard = document.getElementById("tokenCard");
+    const pairingTokenInput = document.getElementById("pairingTokenInput");
+
+    const appearance = document.getElementById("appearance");
+    const scheme = matchMedia("(prefers-color-scheme: light)");
+    function applyAppearance() {
+      document.documentElement.dataset.appearance = appearance.value === "auto"
+        ? (scheme.matches ? "light" : "dark") : appearance.value;
+    }
+    appearance.addEventListener("change", applyAppearance);
+    scheme.addEventListener("change", applyAppearance);
+    applyAppearance();
+
+    const connection = document.getElementById("engineBadge");
+    const connect = document.getElementById("connect");
+    let connected = false;
+    let request;
+    let decoding = 0;
+    let lastBlobUrl = null;
+    let audition = null;
+    let fileName = "";
+    let rendered = "";
+    const settings = () => JSON.stringify([scriptInput.value, voiceSelect.value, speedSlider.value, ashRules.checked]);
+    function refreshDownload() {
+      btnDownload.disabled = !lastBlobUrl || settings() !== rendered;
+      if (lastBlobUrl) readerStatus.textContent = btnDownload.disabled ? "Script or settings changed. Generate again to save." : "Audio ready";
+    }
+    for (const input of [scriptInput, voiceSelect, speedSlider, ashRules]) input.addEventListener("input", refreshDownload);
+    function connectionState(ready, label) {
+      connected = ready;
+      connection.textContent = label;
+      tokenCard.classList.toggle("hidden", ready);
+      btnGenerate.disabled = btnTestVoice.disabled = !ready || !!request;
+      connect.textContent = ready ? "Connect" : "Connect or retry";
+    }
+    function stopSample() {
+      if (!audition) return;
+      audition.pause();
+      URL.revokeObjectURL(audition.src);
+      audition = null;
+    }
+    let lastFocusedBeforeModal = null;
+
+    function authHeaders(extra = {}) {
+      const token = pairingTokenInput.value.trim();
+      return token ? { ...extra, "X-SR-Token": token } : extra;
+    }
+
+    function updateWords() {
+      const words = scriptInput.value.trim().split(/\s+/).filter(Boolean).length;
+      wordCount.textContent = `${words} words`;
+    }
+    scriptInput.addEventListener("input", updateWords);
+    updateWords();
+
+    speedSlider.addEventListener("input", () => {
+      const v = `${Number(speedSlider.value).toFixed(2)}x`;
+      speedVal.textContent = v;
+      speedSlider.setAttribute("aria-valuetext", `${Number(speedSlider.value).toFixed(2)} times`);
+    });
+
+    async function loadVoices() {
+      btnGenerate.disabled = btnTestVoice.disabled = connect.disabled = true;
+      connection.textContent = "Connecting…";
+      try {
+        const res = await fetch("/api/voices", { headers: authHeaders() });
+        if (res.status === 401) {
+          connectionState(false, "Pairing required");
+          readerStatus.textContent = "Enter LAN pairing token to connect";
+          return;
+        }
+        if (!res.ok) throw new Error("Connection failed");
+        const data = await res.json();
+        if (!data.voices?.length) throw new Error("No voices");
+        voiceSelect.innerHTML = "";
+        data.voices.forEach((v) => {
+          const opt = document.createElement("option");
+          opt.value = v.sid;
+          opt.textContent = v.name;
+          voiceSelect.appendChild(opt);
+        });
+        connectionState(true, "Connected");
+        refreshDownload();
+        readerStatus.textContent = "Connected to local server · " + data.voices.length + " voices";
+      } catch (err) {
+        connectionState(false, "Disconnected");
+        readerStatus.textContent = "Start the local server on your Mac and retry.";
+      } finally { connect.disabled = false; }
+    }
+    loadVoices();
+    connect.addEventListener("click", loadVoices);
+    pairingTokenInput.addEventListener("keydown", event => { if (event.key === "Enter" && !connect.disabled) loadVoices(); });
+    window.addEventListener("offline", () => connectionState(false, "Disconnected"));
+    window.addEventListener("online", loadVoices);
+    readerAudio.addEventListener("play", stopSample);
+
+    async function synthesize(text, label) {
+      if (!connected) return;
+      if (!text.trim()) { readerStatus.textContent = "Enter a script first."; return; }
+      const before = settings();
+      request = new AbortController();
+      const voiceName = voiceSelect.selectedOptions[0].textContent.split(" — ")[0];
+      stopSample();
+      readerAudio.pause();
+      btnGenerate.disabled = true;
+      btnTestVoice.disabled = true;
+      readerStatus.textContent = `Synthesizing ${label}...`;
+      try {
+        const res = await fetch("/api/synthesize", {
+          signal: request.signal,
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            text,
+            sid: Number(voiceSelect.value || 19),
+            speed: Number(speedSlider.value || 0.98),
+            applyAshRules: ashRules.checked,
+          }),
+        });
+        if (res.status === 401) {
+          connectionState(false, "Pairing required");
+          throw new Error("LAN pairing token required");
+        }
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: "Synthesis failed" }));
+          throw new Error(err.error || "Synthesis failed");
+        }
+        const blob = await res.blob();
+        if (label === "voice sample") {
+          audition = new Audio(URL.createObjectURL(blob));
+          audition.onended = stopSample;
+          await audition.play();
+          readerStatus.textContent = "Voice sample · " + voiceName;
+          return;
+        }
+        if (settings() !== before) {
+          readerStatus.textContent = "Settings changed during generation. Generate again.";
+          return;
+        }
+        rendered = before;
+        const stem = text.trim().split(/\s+/).slice(0, 5).join("_").slice(0, 56);
+        fileName = (stem + "_" + voiceName).replace(/[^\p{L}\p{N}_-]/gu, "_") + ".wav";
+        if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
+        lastBlobUrl = URL.createObjectURL(blob);
+        readerAudio.src = lastBlobUrl;
+        readerAudio.classList.remove("hidden");
+        btnDownload.disabled = false;
+        await readerAudio.play().catch(() => {});
+        readerStatus.textContent = `Ready · ${voiceSelect.options[voiceSelect.selectedIndex]?.text || "Neural"}`;
+      } catch (e) {
+        if (e.name === "AbortError") return;
+        if (e instanceof TypeError) connectionState(false, "Disconnected");
+        readerStatus.textContent = e.message;
+      } finally {
+        request = null;
+        btnGenerate.disabled = btnTestVoice.disabled = !connected;
+      }
+    }
+
+    btnGenerate.addEventListener("click", () => synthesize(scriptInput.value, "script"));
+    btnTestVoice.addEventListener("click", () => {
+      synthesize("Welcome to Austin State Hospital. Clear, calm, natural studio narration.", "voice sample");
+    });
+    btnDownload.addEventListener("click", () => {
+      if (!lastBlobUrl || rendered !== settings()) return;
+      const a = document.createElement("a");
+      a.href = lastBlobUrl;
+      a.download = fileName;
+      a.click();
+    });
+    btnClearLocal.addEventListener("click", () => {
+      request?.abort();
+      if (lastBlobUrl) {
+        URL.revokeObjectURL(lastBlobUrl);
+        lastBlobUrl = null;
+      }
+      readerAudio.pause();
+      readerAudio.removeAttribute("src");
+      readerAudio.classList.add("hidden");
+      btnDownload.disabled = true;
+      stopSample();
+      rendered = fileName = "";
+      readerStatus.textContent = "Narration cleared";
+    });
+
+    let playingTake;
+    document.getElementById("clearTake").addEventListener("click", () => {
+      decoding++;
+      playingTake?.stop();
+      playingTake = null;
+      decodedAudioBuffer = null;
+      recordedChunks = [];
+      document.getElementById("audioFileInput").value = "";
+      btnPlayProcessed.disabled = btnPlayOriginal.disabled = true;
+      changerStatus.textContent = "Take cleared";
+    });
+
+    // Accessible Tabs (WAI-ARIA APG keyboard pattern)
+    const tabButtons = Array.from(document.querySelectorAll(".tab-btn"));
+    function activateTab(btn, focus = false) {
+      tabButtons.forEach((b) => {
+        const selected = b === btn;
+        b.setAttribute("aria-selected", String(selected));
+        b.tabIndex = selected ? 0 : -1;
+      });
+      const isReader = btn.dataset.tab === "reader";
+      document.getElementById("tabReader").classList.toggle("hidden", !isReader);
+      document.getElementById("tabChanger").classList.toggle("hidden", isReader);
+      if (focus) btn.focus();
+    }
+    tabButtons.forEach((btn, idx) => {
+      btn.addEventListener("click", () => activateTab(btn));
+      btn.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          e.preventDefault();
+          const next = (idx + (e.key === "ArrowRight" ? 1 : -1) + tabButtons.length) % tabButtons.length;
+          activateTab(tabButtons[next], true);
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          activateTab(tabButtons[0], true);
+        } else if (e.key === "End") {
+          e.preventDefault();
+          activateTab(tabButtons[tabButtons.length - 1], true);
+        }
+      });
+    });
+
+    // Accessible Legal & Privacy Dialog (focus restoration + Escape handled natively by <dialog>)
+    const legalDialog = document.getElementById("legalDialog");
+    function openLegalDialog(trigger) {
+      lastFocusedBeforeModal = trigger;
+      legalDialog.showModal();
+    }
+    document.getElementById("btnLegal").addEventListener("click", (e) => openLegalDialog(e.currentTarget));
+    document.getElementById("footerLegalBtn").addEventListener("click", (e) => openLegalDialog(e.currentTarget));
+    document.getElementById("btnCloseLegal").addEventListener("click", () => legalDialog.close());
+    legalDialog.addEventListener("close", () => {
+      if (lastFocusedBeforeModal) lastFocusedBeforeModal.focus();
+    });
+
+    // Voice Changer (On-Device Web Audio DSP)
+    const DSP_PRESETS = [
+      { id: "broadcast", name: "Deep Broadcast", low: 5, mid: 2, high: 1, rate: 0.94, bp: false },
+      { id: "narrator", name: "Studio Narrator", low: 2.5, mid: 3, high: 1.5, rate: 1.0, bp: false },
+      { id: "warm", name: "Warm Audiobook", low: 4, mid: 1, high: -1.5, rate: 0.97, bp: false },
+      { id: "crisp", name: "Bright & Crisp", low: -1, mid: 3.5, high: 4, rate: 1.02, bp: false },
+      { id: "deep", name: "Deeper Male", low: 6, mid: 0, high: -1, rate: 0.86, bp: false },
+      { id: "radio", name: "Radio Comms", low: -12, mid: 6, high: -10, rate: 1.0, bp: true },
+    ];
+    let selectedPreset = DSP_PRESETS[0];
+    let decodedAudioBuffer = null;
+    let audioCtx = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+
+    const presetGrid = document.getElementById("presetGrid");
+    DSP_PRESETS.forEach((p, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "preset-chip";
+      btn.setAttribute("aria-pressed", idx === 0 ? "true" : "false");
+      btn.textContent = p.name;
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".preset-chip").forEach((c) => c.setAttribute("aria-pressed", "false"));
+        btn.setAttribute("aria-pressed", "true");
+        selectedPreset = p;
+      });
+      presetGrid.appendChild(btn);
+    });
+
+    const btnRecord = document.getElementById("btnRecord");
+    const audioFileInput = document.getElementById("audioFileInput");
+    const btnPlayProcessed = document.getElementById("btnPlayProcessed");
+    const btnPlayOriginal = document.getElementById("btnPlayOriginal");
+    const changerStatus = document.getElementById("changerStatus");
+
+    async function loadAudioBlob(blob, label) {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const current = ++decoding;
+      try {
+        const take = await audioCtx.decodeAudioData(await blob.arrayBuffer());
+        if (current !== decoding) return;
+        playingTake?.stop();
+        decodedAudioBuffer = take;
+        btnPlayProcessed.disabled = btnPlayOriginal.disabled = false;
+        changerStatus.textContent = "Loaded " + label + " (" + take.duration.toFixed(1) + "s)";
+      } catch {
+        if (current === decoding) changerStatus.textContent = "Could not read this audio. Try WAV, MP3 or M4A.";
+      }
+    }
+
+    audioFileInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (file) await loadAudioBlob(file, file.name);
+    });
+
+    btnRecord.addEventListener("click", async () => {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+        btnRecord.disabled = true;
+        btnRecord.textContent = "Record Mic";
+        btnRecord.classList.remove("btn-danger");
+        btnRecord.classList.add("btn-primary");
+        return;
+      }
+      let stream;
+      btnRecord.disabled = true;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recordedChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (ev) => { if (ev.data.size > 0) recordedChunks.push(ev.data); };
+        mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach((t) => t.stop());
+          const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || "audio/mp4" });
+          recordedChunks = [];
+          await loadAudioBlob(blob, "Mic Recording");
+          btnRecord.disabled = document.getElementById("clearTake").disabled = audioFileInput.disabled = false;
+        };
+        playingTake?.stop();
+        mediaRecorder.start();
+        btnRecord.disabled = false;
+        document.getElementById("clearTake").disabled = audioFileInput.disabled = true;
+        btnRecord.textContent = "Stop Recording";
+        btnRecord.classList.remove("btn-primary");
+        btnRecord.classList.add("btn-danger");
+        changerStatus.textContent = "Recording on device microphone...";
+      } catch (err) {
+        stream?.getTracks().forEach(track => track.stop());
+        btnRecord.disabled = false;
+        changerStatus.textContent = window.isSecureContext ? "Microphone unavailable. Check permission or import a recording." : "Use Import File over LAN. Microphone access needs HTTPS or localhost.";
+      }
+    });
+
+    function playBuffer(processed) {
+      if (!decodedAudioBuffer) return;
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      playingTake?.stop();
+      const src = audioCtx.createBufferSource();
+      playingTake = src;
+      src.buffer = decodedAudioBuffer;
+      if (!processed) {
+        src.connect(audioCtx.destination);
+        src.start();
+        changerStatus.textContent = "Playing Original...";
+        return;
+      }
+      src.playbackRate.value = selectedPreset.rate;
+      const low = audioCtx.createBiquadFilter();
+      low.type = "lowshelf"; low.frequency.value = 180; low.gain.value = selectedPreset.low;
+      const mid = audioCtx.createBiquadFilter();
+      mid.type = "peaking"; mid.frequency.value = 2800; mid.Q.value = 1.2; mid.gain.value = selectedPreset.mid;
+      const high = audioCtx.createBiquadFilter();
+      high.type = "highshelf"; high.frequency.value = 7500; high.gain.value = selectedPreset.high;
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -18; comp.ratio.value = 3.5;
+
+      src.connect(low);
+      low.connect(mid);
+      mid.connect(high);
+      if (selectedPreset.bp) {
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = "bandpass"; bp.frequency.value = 1400; bp.Q.value = 1.4;
+        high.connect(bp); bp.connect(comp);
+      } else {
+        high.connect(comp);
+      }
+      comp.connect(audioCtx.destination);
+      src.start();
+      changerStatus.textContent = `Playing ${selectedPreset.name}...`;
+    }
+
+    btnPlayProcessed.addEventListener("click", () => playBuffer(true));
+    btnPlayOriginal.addEventListener("click", () => playBuffer(false));
+  </script>
+</body>
+</html>

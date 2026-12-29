@@ -1,0 +1,18 @@
+# macOS & Xcode
+.DS_Store
+._*
+*.xcuserdata
+xcuserdata/
+DerivedData/
+*.xcscmblueprint
+
+# SwiftPM & local app builds (keep previous builds local, upload .dmg to GitHub Releases)
+.build/
+build/
+*.dmg
+
+# Large offline neural model & runtime binaries (>100 MB GitHub push limit)
+# Bundled inside the signed .dmg on GitHub Releases
+Resources/NeuralTTS/
+ScriptReaderiOS/Frameworks/
+ScriptReaderiOS/Resources/kokoro-multi-lang-v1_0/
